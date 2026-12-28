@@ -1,0 +1,21 @@
+fpkg_version: 1
+uid: mailwoman
+publisher_uid: mailwoman
+name: Mailwoman
+description: >-
+  Offline postal-address parsing, geocoding, reverse geocoding, and
+  standardization for FME Form and FME Flow using a self-hosted Mailwoman
+  HTTP API.
+version: 0.1.0
+minimum_fme_build: 23200
+author:
+  name: Teffen Ellis
+  email: teffen@mailwoman.post
+homepage: https://mailwoman.post
+license: MIT
+package_content:
+  transformers:
+    - name: MailwomanGeocoder
+      version: 1
+  python_packages:
+    - name: mailwoman_fme

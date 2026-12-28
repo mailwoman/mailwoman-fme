@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mailwoman-fme"
+version = "0.1.0"
+description = "Safe Software FME Hub custom transformer package for offline postal-address parsing, geocoding, reverse geocoding, and standardization with Mailwoman"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Teffen Ellis", email = "teffen@mailwoman.post" }]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["fme", "safe-software", "gis", "etl", "geocoding", "postal-address", "mailwoman"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+
+[project.urls]
+Homepage = "https://mailwoman.post"
+Repository = "https://github.com/mailwoman/mailwoman-fme"
+Issues = "https://github.com/mailwoman/mailwoman-fme/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP", "SIM"]
+ignore = []
