@@ -28,6 +28,18 @@ Homepage = "https://mailwoman.post"
 Repository = "https://github.com/mailwoman/mailwoman-fme"
 Issues = "https://github.com/mailwoman/mailwoman-fme/issues"
 
+[dependency-groups]
+dev = [
+    "ruff==0.17.8",
+    "mypy>=2.5.0",
+    "types-PyYAML>=6.0.12.20261226",
+    "bandit>=1.9.4",
+    "pytest>=9.2.0",
+    "pyyaml>=6.0.5",
+    "build>=1.6.1",
+    "fme-packager>=1.20.2",
+]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
@@ -36,10 +48,31 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.ruff]
+line-length = 120
 target-version = "py310"
-line-length = 100
-src = ["src", "tests", "scripts"]
+src = ["src", "scripts", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "W", "B", "UP", "SIM"]
-ignore = []
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src", "scripts"]
+strict = true
+# FME's Python base class (fme.BaseTransformer) is unavailable outside an FME runtime,
+# so its import resolves to Any during standalone checks.
+disallow_subclassing_any = false
+show_error_codes = true
+pretty = true
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["fme", "fmeobjects"]
+ignore_missing_imports = true
+
+[tool.bandit]
+targets = ["src"]

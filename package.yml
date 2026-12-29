@@ -1,6 +1,6 @@
 fpkg_version: 1
 uid: mailwoman
-publisher_uid: mailwoman
+publisher_uid: sister-software
 name: Mailwoman
 description: >-
   Offline postal-address parsing, geocoding, reverse geocoding, and

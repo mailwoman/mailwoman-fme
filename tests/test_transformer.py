@@ -78,10 +78,7 @@ def test_geocode_sets_attributes_and_point_geometry() -> None:
     assert out_feature.getAttribute("mailwoman_lon") == -77.0365298
     assert out_feature.getAttribute("mailwoman_resolution_tier") == "address_point"
     assert out_feature.getAttribute("mailwoman_epistemic_status") == "designated"
-    assert (
-        out_feature.getAttribute("mailwoman_standardized")
-        == "1600 PENNSYLVANIA AVE NW, WASHINGTON DC 20500"
-    )
+    assert out_feature.getAttribute("mailwoman_standardized") == "1600 PENNSYLVANIA AVE NW, WASHINGTON DC 20500"
     assert out_feature.getAttribute("mailwoman_house_number") == "1600"
     assert out_feature.getAttribute("mailwoman_street") == "Pennsylvania Ave NW"
     assert out_feature.getAttribute("mailwoman_locality") == "Washington"
@@ -144,9 +141,7 @@ def test_parse_operation_maps_component_list() -> None:
         "debug": None,
     }
     transformer = MailwomanTransformer(operation="parse", client=_client_returning(parse_payload))
-    feat, port = transformer.process_feature(
-        InMemoryFeature({"address": "221B Baker St, London NW1 6XE, UK"})
-    )
+    feat, port = transformer.process_feature(InMemoryFeature({"address": "221B Baker St, London NW1 6XE, UK"}))
 
     assert port == OUTPUT_PORT
     assert feat.getAttribute("mailwoman_house_number") == "221B"
@@ -319,9 +314,7 @@ def test_pyoutput_subclass_integration_with_legacy_signature() -> None:
 
     caller = LegacyFMECaller(
         operation="parse",
-        client=_client_returning(
-            {"input": "5 Ave", "components": [{"tag": "street", "value": "5 Ave"}]}
-        ),
+        client=_client_returning({"input": "5 Ave", "components": [{"tag": "street", "value": "5 Ave"}]}),
     )
     caller.input(InMemoryFeature({"address": "5 Ave"}))
     caller.close()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from typing import Any
@@ -63,9 +64,17 @@ def _validate_base_url(base_url: str) -> str:
     cleaned = base_url.strip().rstrip("/")
     if not cleaned:
         raise MailwomanValidationError("base_url must be a non-empty HTTP(S) URL")
-    if not (cleaned.startswith("http://") or cleaned.startswith("https://")):
+    parsed = urllib.parse.urlsplit(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise MailwomanValidationError("base_url must start with http:// or https://")
     return cleaned
+
+
+def _open_http_request(request: urllib.request.Request, timeout: float) -> Any:
+    scheme = urllib.parse.urlsplit(request.full_url).scheme
+    if scheme not in {"http", "https"}:
+        raise MailwomanValidationError(f"unsupported URL scheme: {scheme!r}")
+    return urllib.request.urlopen(request, timeout=timeout)  # nosec B310
 
 
 def _validate_timeout(timeout: float) -> float:
@@ -109,7 +118,7 @@ class MailwomanClient:
         self.base_url = _validate_base_url(base_url)
         self.api_key = api_key.strip() if isinstance(api_key, str) and api_key.strip() else None
         self.timeout = _validate_timeout(timeout)
-        self._opener = opener or urllib.request.urlopen
+        self._opener = opener or _open_http_request
 
     def health(self) -> dict[str, Any]:
         """Call ``GET /health`` and return liveness and engine health fields."""
@@ -272,25 +281,17 @@ class MailwomanClient:
                 body=raw_error,
             ) from exc
         except urllib.error.URLError as exc:
-            raise MailwomanTransportError(
-                f"Failed to connect to Mailwoman API at {url}: {exc.reason}"
-            ) from exc
+            raise MailwomanTransportError(f"Failed to connect to Mailwoman API at {url}: {exc.reason}") from exc
         except (TimeoutError, OSError) as exc:
-            raise MailwomanTransportError(
-                f"Mailwoman API request to {url} failed: {exc}"
-            ) from exc
+            raise MailwomanTransportError(f"Mailwoman API request to {url} failed: {exc}") from exc
 
         try:
             decoded = json.loads(raw_bytes.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise MailwomanTransportError(
-                f"Mailwoman API returned invalid JSON for {method} {path}"
-            ) from exc
+            raise MailwomanTransportError(f"Mailwoman API returned invalid JSON for {method} {path}") from exc
 
         if not isinstance(decoded, dict):
-            raise MailwomanTransportError(
-                f"Mailwoman API returned unexpected payload type for {method} {path}"
-            )
+            raise MailwomanTransportError(f"Mailwoman API returned unexpected payload type for {method} {path}")
         return decoded
 
 

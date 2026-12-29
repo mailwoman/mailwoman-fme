@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeGuard
 
 from mailwoman_fme.client import (
     DEFAULT_BASE_URL,
@@ -64,14 +64,16 @@ _INTERNAL_PARAM_ATTRS = (
 )
 
 try:
-    from fme import BaseTransformer as _FMEBaseTransformer  # type: ignore[import-not-found]
+    from fme import BaseTransformer as _FMEBaseTransformer
 except ImportError:
 
-    class _FMEBaseTransformer:
+    class _FallbackBaseTransformer:
         """Fallback base class when running outside Safe Software's FME Python runtime."""
 
         def pyoutput(self, feature: Any, output_tag: str = OUTPUT_PORT) -> None:
             """Emit a feature; overridden by FME or tests."""
+
+    _FMEBaseTransformer = _FallbackBaseTransformer
 
 
 @dataclass(frozen=True)
@@ -122,12 +124,8 @@ def _parse_float_setting(value: Any, default: float) -> float:
     return parsed
 
 
-def _is_finite_number(value: Any) -> bool:
-    return (
-        not isinstance(value, bool)
-        and isinstance(value, (int, float))
-        and math.isfinite(float(value))
-    )
+def _is_finite_number(value: Any) -> TypeGuard[int | float]:
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(float(value))
 
 
 def _normalize_components(raw_components: Any) -> dict[str, str]:
@@ -156,11 +154,7 @@ def _normalize_components(raw_components: Any) -> dict[str, str]:
 def _assemble_street(components: dict[str, str]) -> str | None:
     if components.get("street"):
         return components["street"]
-    parts = [
-        components[key]
-        for key in ("street_prefix", "street_name", "street_suffix")
-        if components.get(key)
-    ]
+    parts = [components[key] for key in ("street_prefix", "street_name", "street_suffix") if components.get(key)]
     if parts:
         return " ".join(parts)
     if components.get("road"):
@@ -181,8 +175,7 @@ def _extract_coordinates_from_feature(
             return float(raw_lat), float(raw_lon)
         except (TypeError, ValueError) as exc:
             raise MailwomanValidationError(
-                f"invalid coordinate attributes {lat_attribute}={raw_lat!r}, "
-                f"{lon_attribute}={raw_lon!r}"
+                f"invalid coordinate attributes {lat_attribute}={raw_lat!r}, {lon_attribute}={raw_lon!r}"
             ) from exc
 
     get_coord = getattr(feature, "getCoordinate", None)
@@ -254,8 +247,7 @@ class MailwomanTransformer(_FMEBaseTransformer):
             operation = config.operation.strip().lower()
             if operation not in VALID_OPERATIONS:
                 raise MailwomanValidationError(
-                    f"unsupported operation {config.operation!r}; expected one of "
-                    f"{', '.join(VALID_OPERATIONS)}"
+                    f"unsupported operation {config.operation!r}; expected one of {', '.join(VALID_OPERATIONS)}"
                 )
 
             client = self._get_client(config)
@@ -305,23 +297,12 @@ class MailwomanTransformer(_FMEBaseTransformer):
             api_key=_parse_optional_str(raw[_PARAM_API_KEY], base.api_key),
             operation=_parse_optional_str(raw[_PARAM_OPERATION], base.operation) or base.operation,
             address_attribute=(
-                _parse_optional_str(raw[_PARAM_ADDRESS_ATTR], base.address_attribute)
-                or base.address_attribute
+                _parse_optional_str(raw[_PARAM_ADDRESS_ATTR], base.address_attribute) or base.address_attribute
             ),
-            lat_attribute=(
-                _parse_optional_str(raw[_PARAM_LAT_ATTR], base.lat_attribute)
-                or base.lat_attribute
-            ),
-            lon_attribute=(
-                _parse_optional_str(raw[_PARAM_LON_ATTR], base.lon_attribute)
-                or base.lon_attribute
-            ),
-            country_attribute=_parse_optional_str(
-                raw[_PARAM_COUNTRY_ATTR], base.country_attribute
-            ),
-            include_standardized=_parse_bool(
-                raw[_PARAM_INCLUDE_STANDARDIZED], base.include_standardized
-            ),
+            lat_attribute=(_parse_optional_str(raw[_PARAM_LAT_ATTR], base.lat_attribute) or base.lat_attribute),
+            lon_attribute=(_parse_optional_str(raw[_PARAM_LON_ATTR], base.lon_attribute) or base.lon_attribute),
+            country_attribute=_parse_optional_str(raw[_PARAM_COUNTRY_ATTR], base.country_attribute),
+            include_standardized=_parse_bool(raw[_PARAM_INCLUDE_STANDARDIZED], base.include_standardized),
             postal_standard=_parse_optional_str(raw[_PARAM_POSTAL_STANDARD], base.postal_standard),
             set_geometry=_parse_bool(raw[_PARAM_SET_GEOMETRY], base.set_geometry),
             reject_unmatched=_parse_bool(raw[_PARAM_REJECT_UNMATCHED], base.reject_unmatched),
@@ -350,9 +331,7 @@ class MailwomanTransformer(_FMEBaseTransformer):
         raw_address = feature.getAttribute(address_attribute)
         address = str(raw_address).strip() if raw_address is not None else ""
         if not address:
-            raise MailwomanValidationError(
-                f"missing or empty address attribute {address_attribute!r}"
-            )
+            raise MailwomanValidationError(f"missing or empty address attribute {address_attribute!r}")
         return address
 
     def _process_geocode(
@@ -377,9 +356,7 @@ class MailwomanTransformer(_FMEBaseTransformer):
         standardized_block = response.get("standardized")
         standardized_text: str | None = None
         if isinstance(standardized_block, dict):
-            standardized_text = (
-                standardized_block.get("single_line") or standardized_block.get("formatted")
-            )
+            standardized_text = standardized_block.get("single_line") or standardized_block.get("formatted")
 
         self._write_common_attributes(
             feature,
@@ -403,7 +380,7 @@ class MailwomanTransformer(_FMEBaseTransformer):
                 code="MAILWOMAN_UNMATCHED",
             )
 
-        if config.set_geometry and has_coords:
+        if config.set_geometry and _is_finite_number(lat) and _is_finite_number(lon):
             self._assign_point_geometry(feature, float(lon), float(lat))
 
     def _process_parse(
@@ -536,8 +513,7 @@ class MailwomanTransformer(_FMEBaseTransformer):
             country=response.get("countryCode") or merged.get("country"),
         )
 
-        has_coords = _is_finite_number(lat) and _is_finite_number(lon)
-        if config.set_geometry and has_coords:
+        if config.set_geometry and _is_finite_number(lat) and _is_finite_number(lon):
             self._assign_point_geometry(feature, float(lon), float(lat))
 
     def _write_common_attributes(

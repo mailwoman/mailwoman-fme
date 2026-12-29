@@ -1,4 +1,4 @@
-TRANSFORMER_NAME: mailwoman.mailwoman.MailwomanGeocoder
+TRANSFORMER_NAME: sister-software.mailwoman.MailwomanGeocoder
 VERSION: 1
 VISIBLE: yes
 CATEGORY: Geocoders

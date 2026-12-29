@@ -112,9 +112,7 @@ def test_parse_request_payload() -> None:
 
 
 def test_reverse_request_payload_and_validation() -> None:
-    calls, opener = _make_recorder(
-        {"lat": 48.8566, "lon": 2.3522, "containment": "polygon", "hierarchy": []}
-    )
+    calls, opener = _make_recorder({"lat": 48.8566, "lon": 2.3522, "containment": "polygon", "hierarchy": []})
     client = MailwomanClient(opener=opener)
     client.reverse(48.8566, 2.3522, layers=["locality", "country"], limit=5, radius=250)
 
@@ -161,6 +159,10 @@ def test_standardize_request_with_address_or_components() -> None:
 def test_validation_errors_on_constructor_and_empty_inputs() -> None:
     with pytest.raises(MailwomanValidationError):
         MailwomanClient("ftp://localhost:9895")
+    with pytest.raises(MailwomanValidationError):
+        MailwomanClient("file:///etc/passwd")
+    with pytest.raises(MailwomanValidationError):
+        MailwomanClient("http://")
     with pytest.raises(MailwomanValidationError):
         MailwomanClient(timeout=0.0)
     with pytest.raises(MailwomanValidationError):

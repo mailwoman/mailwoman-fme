@@ -1,6 +1,6 @@
 # mailwoman-fme
 
-Safe Software FME Hub custom transformer package (`mailwoman.mailwoman`) for offline postal-address parsing, geocoding, reverse geocoding, and standardization against a self-hosted [Mailwoman](https://mailwoman.post) HTTP API (`http://localhost:9895`).
+Safe Software FME Hub custom transformer package (`sister-software.mailwoman`) for offline postal-address parsing, geocoding, reverse geocoding, and standardization against a self-hosted [Mailwoman](https://mailwoman.post) HTTP API (`http://localhost:9895`).
 
 The Python runtime package (`mailwoman_fme`) uses only the Python standard library (`urllib.request`, `json`) with zero external runtime dependencies.
 
@@ -30,14 +30,14 @@ curl http://localhost:9895/health
 
 ### FME Form (Desktop)
 
-1. Download `mailwoman.mailwoman-0.1.0.fpkg` from the [GitHub Releases](https://github.com/mailwoman/mailwoman-fme/releases) page (or FME Hub once published).
+1. Download `sister-software.mailwoman-0.1.0.fpkg` from the [GitHub Releases](https://github.com/mailwoman/mailwoman-fme/releases) page (or FME Hub once published).
 2. Double-click the `.fpkg` file, or open FME Workbench and go to **Tools → FME Options → FME Packages → Install Package**.
 3. Restart FME Workbench if prompted. Add **MailwomanGeocoder** to the canvas from the **Geocoders** category.
 
 ### FME Flow (Server)
 
 1. Open the FME Flow Web UI and navigate to **Resources → Engine → Packages** (or **Files & Connections → FME Packages**).
-2. Upload `mailwoman.mailwoman-0.1.0.fpkg` so FME Flow installs `MailwomanGeocoder.fmx` and the bundled `mailwoman_fme` wheel onto each engine.
+2. Upload `sister-software.mailwoman-0.1.0.fpkg` so FME Flow installs `MailwomanGeocoder.fmx` and the bundled `mailwoman_fme` wheel onto each engine.
 3. Point **Mailwoman API Base URL** to your internal Mailwoman service URL (for example, `http://mailwoman.internal:9895`) and optionally supply **API Key (`X-API-Key`)**.
 
 ## Transformer Parameters
@@ -98,15 +98,21 @@ print(port, processed.getAttribute("mailwoman_lat"), processed.getAttribute("mai
 
 ## Development and Building `.fpkg`
 
-Run linting, unit tests, and the `.fpkg` packager locally:
+Sync the locked development environment with `uv` and run linting, formatting, strict type checking, security scanning, unit tests, and `.fpkg` packaging locally:
 
 ```bash
-ruff check .
-pytest -v
-python3 scripts/build_fpkg.py
+uv sync --frozen --group dev
+uv run ruff check
+uv run ruff format --check
+uv run mypy
+uv run bandit -c pyproject.toml -r src
+uv run pytest -v
+uv run python scripts/build_fpkg.py
+uv run fme-packager verify dist/sister-software.mailwoman-0.1.0.fpkg --json
+uv run fme-packager summarize dist/sister-software.mailwoman-0.1.0.fpkg
 ```
 
-`scripts/build_fpkg.py` validates `package.yml`, compiles a pure-Python wheel into `python/mailwoman_fme-0.1.0-py3-none-any.whl`, and bundles the FME Hub package into `dist/mailwoman.mailwoman-0.1.0.fpkg`.
+`scripts/build_fpkg.py` validates `package.yml`, compiles a pure-Python wheel into `python/mailwoman_fme-0.1.0-py3-none-any.whl`, and bundles the FME Hub package into `dist/sister-software.mailwoman-0.1.0.fpkg`.
 
 ## License
 

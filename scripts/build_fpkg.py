@@ -65,8 +65,7 @@ def _validate_icon_png(icon_path: Path) -> None:
     width, height = struct.unpack(">II", data[16:24])
     if width < MIN_ICON_DIMENSION or height < MIN_ICON_DIMENSION:
         raise ValueError(
-            f"{icon_path} must be at least {MIN_ICON_DIMENSION}x{MIN_ICON_DIMENSION}, "
-            f"got {width}x{height}"
+            f"{icon_path} must be at least {MIN_ICON_DIMENSION}x{MIN_ICON_DIMENSION}, got {width}x{height}"
         )
     if width != height:
         raise ValueError(f"{icon_path} must be square, got {width}x{height}")
@@ -78,9 +77,7 @@ def _validate_fmx_definition(
     expected_version: int,
 ) -> None:
     lines = fmx_path.read_text(encoding="utf-8").splitlines()
-    start_indices = [
-        idx for idx, line in enumerate(lines) if line.startswith("TRANSFORMER_NAME")
-    ]
+    start_indices = [idx for idx, line in enumerate(lines) if line.startswith("TRANSFORMER_NAME")]
     if not start_indices:
         raise ValueError(f"{fmx_path} defines no TRANSFORMER_NAME blocks")
 
@@ -105,17 +102,12 @@ def _validate_fmx_definition(
         if tx_ver < 1:
             raise ValueError(f"{fmx_path} has invalid transformer version {tx_ver}")
         if tx_name != expected_fqname:
-            raise ValueError(
-                f"{fmx_path} TRANSFORMER_NAME must be {expected_fqname!r}, got {tx_name!r}"
-            )
+            raise ValueError(f"{fmx_path} TRANSFORMER_NAME must be {expected_fqname!r}, got {tx_name!r}")
         versions_found.append((tx_name, tx_ver))
 
     latest_version = versions_found[0][1]
     if latest_version != expected_version:
-        raise ValueError(
-            f"{fmx_path} latest VERSION is {latest_version}, "
-            f"expected {expected_version} from package.yml"
-        )
+        raise ValueError(f"{fmx_path} latest VERSION is {latest_version}, expected {expected_version} from package.yml")
 
 
 def _validate_fmxj_definition(
@@ -130,14 +122,11 @@ def _validate_fmxj_definition(
         raise ValueError(f"{fmxj_path} must define 'info' and a non-empty 'versions' list")
     tx_name = info.get("name")
     if tx_name != expected_fqname:
-        raise ValueError(
-            f"{fmxj_path} info.name must be {expected_fqname!r}, got {tx_name!r}"
-        )
+        raise ValueError(f"{fmxj_path} info.name must be {expected_fqname!r}, got {tx_name!r}")
     latest_version = versions[0].get("version")
     if latest_version != expected_version:
         raise ValueError(
-            f"{fmxj_path} latest version is {latest_version!r}, "
-            f"expected {expected_version} from package.yml"
+            f"{fmxj_path} latest version is {latest_version!r}, expected {expected_version} from package.yml"
         )
 
 
@@ -155,9 +144,7 @@ def validate_package_manifest(
 
     unexpected = sorted(set(manifest.keys()) - ALLOWED_MANIFEST_KEYS)
     if unexpected:
-        raise ValueError(
-            f"package.yml contains unexpected keys disallowed by fpkg-spec: {', '.join(unexpected)}"
-        )
+        raise ValueError(f"package.yml contains unexpected keys disallowed by fpkg-spec: {', '.join(unexpected)}")
 
     if not _is_int(manifest["fpkg_version"]) or manifest["fpkg_version"] != 1:
         raise ValueError(f"fpkg_version must be 1, got {manifest['fpkg_version']!r}")
@@ -169,15 +156,11 @@ def validate_package_manifest(
 
     for id_key in ("uid", "publisher_uid"):
         if not UID_PATTERN.match(manifest[id_key]):
-            raise ValueError(
-                f"package.yml field {id_key!r} ({manifest[id_key]!r}) must match "
-                f"{UID_PATTERN.pattern}"
-            )
+            raise ValueError(f"package.yml field {id_key!r} ({manifest[id_key]!r}) must match {UID_PATTERN.pattern}")
 
     if not SEMVER_PATTERN.match(manifest["version"]):
         raise ValueError(
-            f"package.yml field 'version' ({manifest['version']!r}) must follow "
-            "Semantic Versioning (MAJOR.MINOR.PATCH)"
+            f"package.yml field 'version' ({manifest['version']!r}) must follow Semantic Versioning (MAJOR.MINOR.PATCH)"
         )
 
     min_build = manifest["minimum_fme_build"]
@@ -187,9 +170,7 @@ def validate_package_manifest(
     if "unsupported_from_build" in manifest:
         unsup_build = manifest["unsupported_from_build"]
         if not _is_int(unsup_build) or unsup_build < MIN_UNSUPPORTED_FME_BUILD:
-            raise ValueError(
-                f"unsupported_from_build must be an integer >= {MIN_UNSUPPORTED_FME_BUILD}"
-            )
+            raise ValueError(f"unsupported_from_build must be an integer >= {MIN_UNSUPPORTED_FME_BUILD}")
         if unsup_build <= min_build:
             raise ValueError("unsupported_from_build must be greater than minimum_fme_build")
 
@@ -198,9 +179,7 @@ def validate_package_manifest(
         raise ValueError("package.yml field 'author' must be a mapping")
     unexpected_author = sorted(set(author.keys()) - ALLOWED_AUTHOR_KEYS)
     if unexpected_author:
-        raise ValueError(
-            f"package.yml author contains unexpected keys: {', '.join(unexpected_author)}"
-        )
+        raise ValueError(f"package.yml author contains unexpected keys: {', '.join(unexpected_author)}")
     if not isinstance(author.get("name"), str) or not author["name"].strip():
         raise ValueError("package.yml author.name must be a non-empty string")
     if "email" in author and (not isinstance(author["email"], str) or not author["email"].strip()):
@@ -223,9 +202,7 @@ def validate_package_manifest(
 
     unexpected_content = sorted(set(content.keys()) - ALLOWED_PACKAGE_CONTENT_KEYS)
     if unexpected_content:
-        raise ValueError(
-            f"package_content contains unexpected keys: {', '.join(unexpected_content)}"
-        )
+        raise ValueError(f"package_content contains unexpected keys: {', '.join(unexpected_content)}")
 
     transformers = content.get("transformers")
     if not isinstance(transformers, list) or not transformers:
@@ -252,15 +229,11 @@ def validate_package_manifest(
         if fmx_path.is_file() and fmxj_path.is_file():
             raise ValueError(f"transformer {tx_name!r} cannot define both .fmx and .fmxj")
         if not fmx_path.is_file() and not fmxj_path.is_file():
-            raise FileNotFoundError(
-                f"declared transformer {tx_name!r} not found under transformers/"
-            )
+            raise FileNotFoundError(f"declared transformer {tx_name!r} not found under transformers/")
 
         doc_path = repo_root / "transformers" / f"{tx_name}.md"
         if not doc_path.is_file():
-            raise FileNotFoundError(
-                f"required transformer documentation missing at {doc_path}"
-            )
+            raise FileNotFoundError(f"required transformer documentation missing at {doc_path}")
         doc_text = doc_path.read_text(encoding="utf-8").strip()
         if not doc_text:
             raise ValueError(f"transformer documentation {doc_path} must not be empty")
@@ -292,9 +265,7 @@ def validate_package_manifest(
         seen_py_packages.add(pkg_name.lower())
         pkg_dir = repo_root / "src" / pkg_name
         if not pkg_dir.is_dir():
-            raise FileNotFoundError(
-                f"declared python package {pkg_name!r} not found at {pkg_dir}"
-            )
+            raise FileNotFoundError(f"declared python package {pkg_name!r} not found at {pkg_dir}")
 
     return manifest
 
@@ -390,9 +361,7 @@ def build_wheel(
         ]
     )
 
-    record_lines = [
-        f"{arcname},{_record_hash(data)},{len(data)}" for arcname, data in entries
-    ]
+    record_lines = [f"{arcname},{_record_hash(data)},{len(data)}" for arcname, data in entries]
     record_arcname = f"{dist_info}/RECORD"
     record_lines.append(f"{record_arcname},,")
     record_bytes = ("\n".join(record_lines) + "\n").encode("utf-8")
@@ -424,16 +393,12 @@ def build_fpkg(
 
     wheel_paths: list[Path] = []
     for pkg in manifest["package_content"]["python_packages"]:
-        wheel_paths.append(
-            build_wheel(pkg["name"], version, wheel_stage_dir, repo_root=repo_root)
-        )
+        wheel_paths.append(build_wheel(pkg["name"], version, wheel_stage_dir, repo_root=repo_root))
 
     fpkg_name = f"{publisher_uid}.{uid}-{version}.fpkg"
     fpkg_path = dest_dir / fpkg_name
 
-    archive_files: list[tuple[str, Path]] = [
-        (req_file, repo_root / req_file) for req_file in REQUIRED_ROOT_FILES
-    ]
+    archive_files: list[tuple[str, Path]] = [(req_file, repo_root / req_file) for req_file in REQUIRED_ROOT_FILES]
 
     icon_path = repo_root / "icon.png"
     if icon_path.is_file():
@@ -468,9 +433,7 @@ def sha256_file(path: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Validate package.yml and build the Mailwoman FME Package (.fpkg)."
-    )
+    parser = argparse.ArgumentParser(description="Validate package.yml and build the Mailwoman FME Package (.fpkg).")
     parser.add_argument(
         "--output-dir",
         type=Path,

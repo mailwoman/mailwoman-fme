@@ -41,14 +41,12 @@ def test_package_manifest_validates_cleanly() -> None:
 
     assert set(manifest.keys()) == set(build_mod.REQUIRED_MANIFEST_KEYS)
     assert manifest["fpkg_version"] == 1
-    assert manifest["publisher_uid"] == "mailwoman"
+    assert manifest["publisher_uid"] == "sister-software"
     assert manifest["uid"] == "mailwoman"
     assert manifest["version"] == "0.1.0"
     assert manifest["minimum_fme_build"] >= 23200
     assert manifest["author"]["name"] == "Teffen Ellis"
-    assert manifest["package_content"]["transformers"] == [
-        {"name": "MailwomanGeocoder", "version": 1}
-    ]
+    assert manifest["package_content"]["transformers"] == [{"name": "MailwomanGeocoder", "version": 1}]
     assert manifest["package_content"]["python_packages"] == [{"name": "mailwoman_fme"}]
 
 
@@ -84,7 +82,7 @@ def test_package_manifest_rejects_unqualified_transformer_name(tmp_path: Path) -
     fmx_path = pkg_dir / "transformers" / "MailwomanGeocoder.fmx"
     fmx_path.write_text(
         fmx_path.read_text(encoding="utf-8").replace(
-            "TRANSFORMER_NAME: mailwoman.mailwoman.MailwomanGeocoder",
+            "TRANSFORMER_NAME: sister-software.mailwoman.MailwomanGeocoder",
             "TRANSFORMER_NAME: MailwomanGeocoder",
         ),
         encoding="utf-8",
@@ -95,7 +93,7 @@ def test_package_manifest_rejects_unqualified_transformer_name(tmp_path: Path) -
 
 def test_fmx_and_transformer_docs_conform_to_fpkg_spec() -> None:
     fmx_text = (REPO_ROOT / "transformers" / "MailwomanGeocoder.fmx").read_text(encoding="utf-8")
-    assert "TRANSFORMER_NAME: mailwoman.mailwoman.MailwomanGeocoder" in fmx_text
+    assert "TRANSFORMER_NAME: sister-software.mailwoman.MailwomanGeocoder" in fmx_text
     assert "VERSION: 1" in fmx_text
     assert "OUTPUT_TAGS: Output <Rejected>" in fmx_text
     assert "SYMBOL_NAME mailwoman_fme.transformer.MailwomanTransformer" in fmx_text
@@ -111,14 +109,14 @@ def test_fmx_and_transformer_docs_conform_to_fpkg_spec() -> None:
 
 def test_build_fpkg_creates_valid_archive_and_wheel(tmp_path: Path) -> None:
     build_mod = _load_build_module()
-    copy_target = tmp_path / "staged" / "mailwoman.mailwoman-0.1.0.fpkg"
+    copy_target = tmp_path / "staged" / "sister-software.mailwoman-0.1.0.fpkg"
     fpkg_path = build_mod.build_fpkg(
         repo_root=REPO_ROOT,
         output_dir=tmp_path / "dist",
         copy_to=copy_target,
     )
 
-    assert fpkg_path.name == "mailwoman.mailwoman-0.1.0.fpkg"
+    assert fpkg_path.name == "sister-software.mailwoman-0.1.0.fpkg"
     assert fpkg_path.is_file()
     assert copy_target.is_file()
     assert build_mod.sha256_file(fpkg_path) == build_mod.sha256_file(copy_target)

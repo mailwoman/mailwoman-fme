@@ -10,36 +10,51 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.12"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
         with:
-          python-version: ${{ matrix.python-version }}
+          enable-cache: true
 
-      - name: Install development tools
-        run: python -m pip install --upgrade pip pytest ruff pyyaml fme-packager
+      - name: Install Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Sync locked dev environment
+        run: uv sync --frozen --group dev
 
       - name: Lint with ruff
-        run: ruff check .
+        run: uv run ruff check
+
+      - name: Check formatting with ruff
+        run: uv run ruff format --check
+
+      - name: Type-check with mypy
+        run: uv run mypy
+
+      - name: Security scan with bandit
+        run: uv run bandit -c pyproject.toml -r src
 
       - name: Run pytest suite
-        run: pytest -v
+        run: uv run pytest -v
 
       - name: Validate package.yml and build .fpkg
-        run: python scripts/build_fpkg.py
+        run: uv run python scripts/build_fpkg.py
 
       - name: Verify .fpkg with Safe Software fme-packager
         run: |
-          python -c '
+          uv run python -c '
           import json, subprocess, sys
           res = subprocess.run(
-              ["fme-packager", "verify", "dist/mailwoman.mailwoman-0.1.0.fpkg", "--json"],
+              ["fme-packager", "verify", "dist/sister-software.mailwoman-0.1.0.fpkg", "--json"],
               check=True,
               capture_output=True,
               text=True,
@@ -50,10 +65,10 @@ jobs:
           if payload.get("status") != "success":
               sys.exit(f"fme-packager verify failed: {payload}")
           '
-          fme-packager summarize dist/mailwoman.mailwoman-0.1.0.fpkg
+          uv run fme-packager summarize dist/sister-software.mailwoman-0.1.0.fpkg
 
       - name: Verify bundled wheel installs offline with zero dependencies
         run: |
-          python -m venv /tmp/fme-wheel-check
+          uv venv --python ${{ matrix.python-version }} --seed /tmp/fme-wheel-check
           /tmp/fme-wheel-check/bin/pip install --no-deps --no-index python/mailwoman_fme-0.1.0-py3-none-any.whl
           /tmp/fme-wheel-check/bin/python -c "import mailwoman_fme; print(mailwoman_fme.__version__)"

@@ -46,7 +46,7 @@ def create_point(lon: float, lat: float) -> Any:
     lon_f = float(lon)
     lat_f = float(lat)
     try:
-        import fmeobjects  # type: ignore[import-not-found]
+        import fmeobjects
 
         return fmeobjects.FMEPoint(lon_f, lat_f)
     except ImportError:
