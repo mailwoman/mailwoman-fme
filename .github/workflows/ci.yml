@@ -49,6 +49,9 @@ jobs:
       - name: Validate package.yml and build .fpkg
         run: uv run python scripts/build_fpkg.py
 
+      - name: Build and validate companion starter template (.fmwt)
+        run: uv run python scripts/build_fmwt.py
+
       - name: Verify .fpkg with Safe Software fme-packager
         run: |
           uv run python -c '

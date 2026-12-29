@@ -55,6 +55,8 @@ curl http://localhost:9895/health
 
 ## Quick Start in FME Workbench (Step-by-Step)
 
+To open a pre-wired starter workspace directly in FME Workbench, download the companion [Mailwoman: Offline Address Geocoding](https://hub.safe.com/publishers/sister-software/templates/mailwoman-offline-address-geocoding) template from FME Hub (or `Mailwoman - Offline Address Geocoding.fmwt` from [GitHub Releases](https://github.com/mailwoman/mailwoman-fme/releases)). Or build from scratch:
+
 1. **Step 1 — Add input features:** Add a **CSV** reader (or a **Creator** plus **AttributeCreator** setting an `address` attribute such as `1600 Pennsylvania Ave NW, Washington, DC 20500`).
 2. **Step 2 — Connect `MailwomanGeocoder`:** Add **MailwomanGeocoder** from the **Geocoders** category and connect your input features to its `Input` port.
 3. **Step 3 — Configure parameters:** Keep **Mailwoman API Base URL** at `http://localhost:9895`, choose **Operation** (`geocode`, `parse`, `reverse`, or `standardize`), set **Address Attribute** to your address field, and keep **Set Point Geometry (WGS84 / LL84)** enabled for `geocode`.
@@ -128,11 +130,12 @@ uv run mypy
 uv run bandit -c pyproject.toml -r src
 uv run pytest -v
 uv run python scripts/build_fpkg.py
+uv run python scripts/build_fmwt.py
 uv run fme-packager verify dist/sister-software.mailwoman-0.1.0.fpkg --json
 uv run fme-packager summarize dist/sister-software.mailwoman-0.1.0.fpkg
 ```
 
-`scripts/build_fpkg.py` validates `package.yml`, compiles a pure-Python wheel into `python/mailwoman_fme-0.1.0-py3-none-any.whl`, and bundles the FME Hub package into `dist/sister-software.mailwoman-0.1.0.fpkg`.
+`scripts/build_fpkg.py` validates `package.yml`, compiles a pure-Python wheel into `python/mailwoman_fme-0.1.0-py3-none-any.whl`, and bundles the FME Hub package into `dist/sister-software.mailwoman-0.1.0.fpkg`. `scripts/build_fmwt.py` assembles and validates the companion starter workspace template at `dist/Mailwoman - Offline Address Geocoding.fmwt`.
 
 ## Legal
 
