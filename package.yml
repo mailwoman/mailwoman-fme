@@ -11,8 +11,6 @@ minimum_fme_build: 23200
 author:
   name: Teffen Ellis
   email: teffen@mailwoman.post
-homepage: https://mailwoman.post
-license: MIT
 package_content:
   transformers:
     - name: MailwomanGeocoder

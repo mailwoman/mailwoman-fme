@@ -6,7 +6,10 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import json
+import re
 import shutil
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -16,6 +19,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DETERMINISTIC_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
+
 REQUIRED_MANIFEST_KEYS = (
     "fpkg_version",
     "uid",
@@ -24,15 +28,124 @@ REQUIRED_MANIFEST_KEYS = (
     "description",
     "version",
     "minimum_fme_build",
+    "author",
     "package_content",
 )
+OPTIONAL_MANIFEST_KEYS = ("unsupported_from_build",)
+ALLOWED_MANIFEST_KEYS = frozenset(REQUIRED_MANIFEST_KEYS + OPTIONAL_MANIFEST_KEYS)
+ALLOWED_AUTHOR_KEYS = frozenset(("name", "email"))
+ALLOWED_PACKAGE_CONTENT_KEYS = frozenset(
+    (
+        "formats",
+        "transformers",
+        "web_services",
+        "web_filesystems",
+        "python_packages",
+        "application_plugins",
+    )
+)
+REQUIRED_ROOT_FILES = ("package.yml", "README.md", "CHANGES.md")
+
+UID_PATTERN = re.compile(r"^[a-z0-9](?!.*--)[a-z0-9-]{1,30}[a-z0-9]$")
+SEMVER_PATTERN = re.compile(r"^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$")
+MIN_FME_BUILD = 19000
+MIN_UNSUPPORTED_FME_BUILD = 26000
+MIN_ICON_DIMENSION = 200
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def _is_int(value: Any) -> bool:
+    return not isinstance(value, bool) and isinstance(value, int)
+
+
+def _validate_icon_png(icon_path: Path) -> None:
+    data = icon_path.read_bytes()
+    if len(data) < 24 or not data.startswith(PNG_SIGNATURE) or data[12:16] != b"IHDR":
+        raise ValueError(f"{icon_path} is not a valid PNG file")
+    width, height = struct.unpack(">II", data[16:24])
+    if width < MIN_ICON_DIMENSION or height < MIN_ICON_DIMENSION:
+        raise ValueError(
+            f"{icon_path} must be at least {MIN_ICON_DIMENSION}x{MIN_ICON_DIMENSION}, "
+            f"got {width}x{height}"
+        )
+    if width != height:
+        raise ValueError(f"{icon_path} must be square, got {width}x{height}")
+
+
+def _validate_fmx_definition(
+    fmx_path: Path,
+    expected_fqname: str,
+    expected_version: int,
+) -> None:
+    lines = fmx_path.read_text(encoding="utf-8").splitlines()
+    start_indices = [
+        idx for idx, line in enumerate(lines) if line.startswith("TRANSFORMER_NAME")
+    ]
+    if not start_indices:
+        raise ValueError(f"{fmx_path} defines no TRANSFORMER_NAME blocks")
+
+    versions_found: list[tuple[str, int]] = []
+    for pos, start_idx in enumerate(start_indices):
+        end_idx = start_indices[pos + 1] if pos + 1 < len(start_indices) else len(lines)
+        props: dict[str, str] = {}
+        for line in lines[start_idx:end_idx]:
+            match = re.match(r"^(.+?):\s+(.+?)$", line)
+            if match:
+                key = match.group(1).strip()
+                if not key.startswith("PARAMETER_"):
+                    props[key] = match.group(2).strip()
+        tx_name = props.get("TRANSFORMER_NAME")
+        tx_ver_raw = props.get("VERSION")
+        if not tx_name or tx_ver_raw is None:
+            raise ValueError(f"{fmx_path} block is missing TRANSFORMER_NAME or VERSION")
+        try:
+            tx_ver = int(tx_ver_raw)
+        except ValueError as exc:
+            raise ValueError(f"{fmx_path} has non-integer VERSION {tx_ver_raw!r}") from exc
+        if tx_ver < 1:
+            raise ValueError(f"{fmx_path} has invalid transformer version {tx_ver}")
+        if tx_name != expected_fqname:
+            raise ValueError(
+                f"{fmx_path} TRANSFORMER_NAME must be {expected_fqname!r}, got {tx_name!r}"
+            )
+        versions_found.append((tx_name, tx_ver))
+
+    latest_version = versions_found[0][1]
+    if latest_version != expected_version:
+        raise ValueError(
+            f"{fmx_path} latest VERSION is {latest_version}, "
+            f"expected {expected_version} from package.yml"
+        )
+
+
+def _validate_fmxj_definition(
+    fmxj_path: Path,
+    expected_fqname: str,
+    expected_version: int,
+) -> None:
+    data = json.loads(fmxj_path.read_text(encoding="utf-8"))
+    info = data.get("info")
+    versions = data.get("versions")
+    if not isinstance(info, dict) or not isinstance(versions, list) or not versions:
+        raise ValueError(f"{fmxj_path} must define 'info' and a non-empty 'versions' list")
+    tx_name = info.get("name")
+    if tx_name != expected_fqname:
+        raise ValueError(
+            f"{fmxj_path} info.name must be {expected_fqname!r}, got {tx_name!r}"
+        )
+    latest_version = versions[0].get("version")
+    if latest_version != expected_version:
+        raise ValueError(
+            f"{fmxj_path} latest version is {latest_version!r}, "
+            f"expected {expected_version} from package.yml"
+        )
 
 
 def validate_package_manifest(
     manifest: dict[str, Any],
     repo_root: Path = REPO_ROOT,
 ) -> dict[str, Any]:
-    """Validate ``package.yml`` against the Safe Software FME Package v1 schema."""
+    """Validate ``package.yml`` and required package files against FME Package Spec v1."""
     if not isinstance(manifest, dict):
         raise ValueError("package.yml must parse to a YAML mapping")
 
@@ -40,7 +153,13 @@ def validate_package_manifest(
     if missing:
         raise ValueError(f"package.yml is missing required keys: {', '.join(missing)}")
 
-    if manifest["fpkg_version"] != 1:
+    unexpected = sorted(set(manifest.keys()) - ALLOWED_MANIFEST_KEYS)
+    if unexpected:
+        raise ValueError(
+            f"package.yml contains unexpected keys disallowed by fpkg-spec: {', '.join(unexpected)}"
+        )
+
+    if not _is_int(manifest["fpkg_version"]) or manifest["fpkg_version"] != 1:
         raise ValueError(f"fpkg_version must be 1, got {manifest['fpkg_version']!r}")
 
     for str_key in ("uid", "publisher_uid", "name", "description", "version"):
@@ -48,41 +167,133 @@ def validate_package_manifest(
         if not isinstance(val, str) or not val.strip():
             raise ValueError(f"package.yml field {str_key!r} must be a non-empty string")
 
+    for id_key in ("uid", "publisher_uid"):
+        if not UID_PATTERN.match(manifest[id_key]):
+            raise ValueError(
+                f"package.yml field {id_key!r} ({manifest[id_key]!r}) must match "
+                f"{UID_PATTERN.pattern}"
+            )
+
+    if not SEMVER_PATTERN.match(manifest["version"]):
+        raise ValueError(
+            f"package.yml field 'version' ({manifest['version']!r}) must follow "
+            "Semantic Versioning (MAJOR.MINOR.PATCH)"
+        )
+
     min_build = manifest["minimum_fme_build"]
-    if isinstance(min_build, bool) or not isinstance(min_build, int) or min_build <= 0:
-        raise ValueError("minimum_fme_build must be a positive integer")
+    if not _is_int(min_build) or min_build < MIN_FME_BUILD:
+        raise ValueError(f"minimum_fme_build must be an integer >= {MIN_FME_BUILD}")
+
+    if "unsupported_from_build" in manifest:
+        unsup_build = manifest["unsupported_from_build"]
+        if not _is_int(unsup_build) or unsup_build < MIN_UNSUPPORTED_FME_BUILD:
+            raise ValueError(
+                f"unsupported_from_build must be an integer >= {MIN_UNSUPPORTED_FME_BUILD}"
+            )
+        if unsup_build <= min_build:
+            raise ValueError("unsupported_from_build must be greater than minimum_fme_build")
+
+    author = manifest["author"]
+    if not isinstance(author, dict):
+        raise ValueError("package.yml field 'author' must be a mapping")
+    unexpected_author = sorted(set(author.keys()) - ALLOWED_AUTHOR_KEYS)
+    if unexpected_author:
+        raise ValueError(
+            f"package.yml author contains unexpected keys: {', '.join(unexpected_author)}"
+        )
+    if not isinstance(author.get("name"), str) or not author["name"].strip():
+        raise ValueError("package.yml author.name must be a non-empty string")
+    if "email" in author and (not isinstance(author["email"], str) or not author["email"].strip()):
+        raise ValueError("package.yml author.email must be a non-empty string when provided")
+
+    for req_file in REQUIRED_ROOT_FILES:
+        req_path = repo_root / req_file
+        if not req_path.is_file():
+            raise FileNotFoundError(f"required fpkg-spec file {req_file!r} missing at {req_path}")
+        if not req_path.read_text(encoding="utf-8").strip():
+            raise ValueError(f"required fpkg-spec file {req_file!r} must not be empty")
+
+    icon_path = repo_root / "icon.png"
+    if icon_path.is_file():
+        _validate_icon_png(icon_path)
 
     content = manifest["package_content"]
-    if not isinstance(content, dict):
-        raise ValueError("package_content must be a mapping")
+    if not isinstance(content, dict) or not content:
+        raise ValueError("package_content must be a non-empty mapping")
+
+    unexpected_content = sorted(set(content.keys()) - ALLOWED_PACKAGE_CONTENT_KEYS)
+    if unexpected_content:
+        raise ValueError(
+            f"package_content contains unexpected keys: {', '.join(unexpected_content)}"
+        )
 
     transformers = content.get("transformers")
     if not isinstance(transformers, list) or not transformers:
         raise ValueError("package_content.transformers must be a non-empty list")
 
+    seen_transformers: set[str] = set()
     for entry in transformers:
-        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
-            raise ValueError("each transformer entry must define a string 'name'")
-        if isinstance(entry.get("version"), bool) or not isinstance(entry.get("version"), int):
-            raise ValueError(f"transformer {entry['name']!r} must define an integer 'version'")
-        fmx_path = repo_root / "transformers" / f"{entry['name']}.fmx"
-        fmxj_path = repo_root / "transformers" / f"{entry['name']}.fmxj"
+        if not isinstance(entry, dict):
+            raise ValueError("each transformer entry must be a mapping")
+        if set(entry.keys()) != {"name", "version"}:
+            raise ValueError("each transformer entry must define only 'name' and 'version'")
+        tx_name = entry["name"]
+        tx_version = entry["version"]
+        if not isinstance(tx_name, str) or not tx_name.strip():
+            raise ValueError("each transformer entry must define a non-empty string 'name'")
+        if not _is_int(tx_version) or tx_version < 1:
+            raise ValueError(f"transformer {tx_name!r} must define an integer 'version' >= 1")
+        if tx_name.lower() in seen_transformers:
+            raise ValueError(f"duplicate transformer entry {tx_name!r} in package_content")
+        seen_transformers.add(tx_name.lower())
+
+        fmx_path = repo_root / "transformers" / f"{tx_name}.fmx"
+        fmxj_path = repo_root / "transformers" / f"{tx_name}.fmxj"
+        if fmx_path.is_file() and fmxj_path.is_file():
+            raise ValueError(f"transformer {tx_name!r} cannot define both .fmx and .fmxj")
         if not fmx_path.is_file() and not fmxj_path.is_file():
             raise FileNotFoundError(
-                f"declared transformer {entry['name']!r} not found under transformers/"
+                f"declared transformer {tx_name!r} not found under transformers/"
             )
+
+        doc_path = repo_root / "transformers" / f"{tx_name}.md"
+        if not doc_path.is_file():
+            raise FileNotFoundError(
+                f"required transformer documentation missing at {doc_path}"
+            )
+        doc_text = doc_path.read_text(encoding="utf-8").strip()
+        if not doc_text:
+            raise ValueError(f"transformer documentation {doc_path} must not be empty")
+        if doc_text.startswith("#"):
+            raise ValueError(
+                f"transformer documentation {doc_path} should not start with a Markdown heading "
+                "(FME Workbench 2023.1+ prepends the transformer heading automatically)"
+            )
+
+        expected_fqname = f"{manifest['publisher_uid']}.{manifest['uid']}.{tx_name}"
+        if fmx_path.is_file():
+            _validate_fmx_definition(fmx_path, expected_fqname, tx_version)
+        else:
+            _validate_fmxj_definition(fmxj_path, expected_fqname, tx_version)
 
     py_packages = content.get("python_packages")
     if not isinstance(py_packages, list) or not py_packages:
         raise ValueError("package_content.python_packages must be a non-empty list")
 
+    seen_py_packages: set[str] = set()
     for pkg in py_packages:
-        if not isinstance(pkg, dict) or not isinstance(pkg.get("name"), str) or not pkg["name"]:
+        if not isinstance(pkg, dict) or set(pkg.keys()) != {"name"}:
+            raise ValueError("each python_packages entry must define only 'name'")
+        pkg_name = pkg["name"]
+        if not isinstance(pkg_name, str) or not pkg_name.strip():
             raise ValueError("each python_packages entry must define a non-empty string 'name'")
-        pkg_dir = repo_root / "src" / pkg["name"]
+        if pkg_name.lower() in seen_py_packages:
+            raise ValueError(f"duplicate python_packages entry {pkg_name!r} in package_content")
+        seen_py_packages.add(pkg_name.lower())
+        pkg_dir = repo_root / "src" / pkg_name
         if not pkg_dir.is_dir():
             raise FileNotFoundError(
-                f"declared python package {pkg['name']!r} not found at {pkg_dir}"
+                f"declared python package {pkg_name!r} not found at {pkg_dir}"
             )
 
     return manifest
@@ -221,17 +432,21 @@ def build_fpkg(
     fpkg_path = dest_dir / fpkg_name
 
     archive_files: list[tuple[str, Path]] = [
-        ("package.yml", repo_root / "package.yml"),
-        ("README.md", repo_root / "README.md"),
-        ("LICENSE", repo_root / "LICENSE"),
+        (req_file, repo_root / req_file) for req_file in REQUIRED_ROOT_FILES
     ]
+
+    icon_path = repo_root / "icon.png"
+    if icon_path.is_file():
+        archive_files.append(("icon.png", icon_path))
 
     for entry in manifest["package_content"]["transformers"]:
         name = entry["name"]
         fmx = repo_root / "transformers" / f"{name}.fmx"
         fmxj = repo_root / "transformers" / f"{name}.fmxj"
         src_path = fmx if fmx.is_file() else fmxj
+        doc_path = repo_root / "transformers" / f"{name}.md"
         archive_files.append((f"transformers/{src_path.name}", src_path))
+        archive_files.append((f"transformers/{doc_path.name}", doc_path))
 
     for wheel_path in wheel_paths:
         archive_files.append((f"python/{wheel_path.name}", wheel_path))

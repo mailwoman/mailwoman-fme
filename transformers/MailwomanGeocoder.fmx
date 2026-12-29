@@ -1,5 +1,6 @@
-TRANSFORMER_NAME: MailwomanGeocoder
+TRANSFORMER_NAME: mailwoman.mailwoman.MailwomanGeocoder
 VERSION: 1
+VISIBLE: yes
 CATEGORY: Geocoders
 INPUT_TAGS: Input
 OUTPUT_TAGS: Output <Rejected>
