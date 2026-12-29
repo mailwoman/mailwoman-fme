@@ -1,12 +1,18 @@
 # mailwoman-fme
 
-Safe Software FME Hub custom transformer package (`sister-software.mailwoman`) for offline postal-address parsing, geocoding, reverse geocoding, and standardization against a self-hosted [Mailwoman](https://mailwoman.post) HTTP API (`http://localhost:9895`).
+Safe Software FME Hub package (`sister-software.mailwoman`) for [Mailwoman](https://mailwoman.post) — the offline address intelligence platform for parsing, geocoding, reverse geocoding, and standardization inside FME Form and FME Flow.
 
-The Python runtime package (`mailwoman_fme`) uses only the Python standard library (`urllib.request`, `json`) with zero external runtime dependencies.
+Enrich international address datasets inside your own network with no per-lookup fees, no 30-day coordinate delete clauses, and no customer records leaving your infrastructure. Connects to a local or internal Mailwoman server (`http://localhost:9895` by default) using only the Python standard library (`urllib.request`, `json`) with zero external runtime dependencies.
+
+## Why Mailwoman for FME pipelines
+
+- **No per-lookup API bills:** Parse, standardize, and geocode millions of features across recurring FME Flow schedules and batch ETL runs at one flat company license—never per-feature metering.
+- **Keep enriched coordinates permanently:** Store resolved WGS-84 point geometries, parsed address fields, and standardized postal lines in PostGIS, Esri File Geodatabases, Snowflake, or internal warehouses with no vendor retention limits.
+- **Private and air-gapped by design:** Run Mailwoman inside your VPC, on-premises cluster, or local workstation so citizen, parcel, and customer records never touch third-party geocoding APIs.
 
 ## Features
 
-- **`MailwomanGeocoder` custom transformer** (`transformers/MailwomanGeocoder.fmx`): calls `POST /geocode`, `POST /parse`, `POST /reverse`, or `POST /standardize` on a self-hosted Mailwoman server.
+- **`MailwomanGeocoder` custom transformer** (`transformers/MailwomanGeocoder.fmx`): calls `POST /geocode`, `POST /parse`, `POST /reverse`, or `POST /standardize` on your Mailwoman server.
 - **WGS-84 point geometry output**: writes `FMEPoint(lon, lat)` with coordinate system `LL84` when coordinates resolve and **Set Point Geometry** is enabled.
 - **Structured `mailwoman_*` attributes**: populates parsed components, standardized address lines, resolution tier, and epistemic status on every passing feature.
 - **`<Rejected>` error routing**: captures validation, transport, HTTP 4xx/5xx, and optional unmatched-address errors in `mailwoman_error`, `fme_rejection_code`, and `fme_rejection_message`, and routes failed features to the `<Rejected>` output port.

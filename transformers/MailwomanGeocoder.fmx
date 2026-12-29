@@ -79,7 +79,7 @@ PARAMETER_PROMPT: Request Timeout (seconds):
 PARAMETER_DEFAULT: 15.0
 
 TOOLTIP_START
-Calls a self-hosted Mailwoman HTTP API to parse, geocode, reverse geocode, or standardize postal addresses.
+Parses, geocodes, reverse geocodes, and standardizes addresses offline using Mailwoman.
 TOOLTIP_END
 
 TEMPLATE_START

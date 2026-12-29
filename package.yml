@@ -3,9 +3,9 @@ uid: mailwoman
 publisher_uid: sister-software
 name: Mailwoman
 description: >-
-  Offline postal-address parsing, geocoding, reverse geocoding, and
-  standardization for FME Form and FME Flow using a self-hosted Mailwoman
-  HTTP API.
+  Offline address intelligence for FME Form and FME Flow powered by Mailwoman.
+  Parse, geocode, reverse geocode, and standardize international addresses
+  inside your own network with no per-lookup fees or outbound customer data.
 version: 0.1.0
 minimum_fme_build: 23200
 author:

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mailwoman-fme"
 version = "0.1.0"
-description = "Safe Software FME Hub custom transformer package for offline postal-address parsing, geocoding, reverse geocoding, and standardization with Mailwoman"
+description = "Safe Software FME Hub package for Mailwoman — offline address intelligence for parsing, geocoding, reverse geocoding, and standardization"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Teffen Ellis", email = "teffen@mailwoman.post" }]

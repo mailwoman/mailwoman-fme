@@ -1,4 +1,4 @@
-"""Safe Software FME Hub package for self-hosted Mailwoman HTTP APIs."""
+"""Safe Software FME Hub package for Mailwoman offline address intelligence."""
 
 from mailwoman_fme.client import (
     DEFAULT_BASE_URL,
