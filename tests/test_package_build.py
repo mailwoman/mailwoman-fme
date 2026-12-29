@@ -126,6 +126,7 @@ def test_build_fpkg_creates_valid_archive_and_wheel(tmp_path: Path) -> None:
         "package.yml",
         "README.md",
         "CHANGES.md",
+        "icon.png",
         "transformers/MailwomanGeocoder.fmx",
         "transformers/MailwomanGeocoder.md",
         wheel_name,

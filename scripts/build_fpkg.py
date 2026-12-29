@@ -318,9 +318,9 @@ def build_wheel(
             f"Name: {package_name.replace('_', '-')}",
             f"Version: {version}",
             (
-                "Summary: Safe Software FME Hub custom transformer package for offline "
-                "postal-address parsing, geocoding, reverse geocoding, and standardization "
-                "with Mailwoman"
+                "Summary: Safe Software FME Hub package for Mailwoman — offline "
+                "address intelligence for parsing, geocoding, reverse geocoding, "
+                "and standardization"
             ),
             "Home-page: https://mailwoman.post",
             "Author: Teffen Ellis",

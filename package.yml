@@ -3,9 +3,9 @@ uid: mailwoman
 publisher_uid: sister-software
 name: Mailwoman
 description: >-
-  Offline address intelligence for FME Form and FME Flow powered by Mailwoman.
-  Parse, geocode, reverse geocode, and standardize international addresses
-  inside your own network with no per-lookup fees or outbound customer data.
+  Offline address intelligence for FME Form and FME Flow via the
+  MailwomanGeocoder transformer (parse, geocode, reverse geocode, and
+  standardize).
 version: 0.1.0
 minimum_fme_build: 23200
 author:
